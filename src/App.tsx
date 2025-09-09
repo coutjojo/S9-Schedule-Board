@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { parse } from "fast-xml-parser";
+import { XMLParser } from "fast-xml-parser";
 import { FaTrain } from "react-icons/fa"; // Icons für Zugtyp, installiere: npm i react-icons
-
+import {getTodayString,getCurrentHour,formatTime} from "./Date_Util"
 const API_URL = "https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1/plan/";
 
 type Departure = {
@@ -11,22 +11,7 @@ type Departure = {
   trainType: string;
 };
 
-function getTodayString(): string {
-  const today = new Date();
-  const yy = (today.getFullYear() % 100).toString().padStart(2, "0");
-  const mm = (today.getMonth() + 1).toString().padStart(2, "0");
-  const dd = today.getDate().toString().padStart(2, "0");
-  return `${yy}${mm}${dd}`;
-}
 
-function getCurrentHour(): string {
-  return new Date().getHours().toString().padStart(2, "0");
-}
-
-function formatTime(yyMMddHHMM: string): string {
-  // Eingabe: "2508242208" → Ausgabe: "22:08"
-  return yyMMddHHMM.slice(-4, -2) + ":" + yyMMddHHMM.slice(-2);
-}
 
 async function getDeparturesAtHour(hour: string): Promise<Departure[]> {
   const API_String =
@@ -43,25 +28,34 @@ async function getDeparturesAtHour(hour: string): Promise<Departure[]> {
   if (!response.ok) throw new Error(`Error ${response.status}`);
 
   const xmlText = await response.text();
-  const jsonData = parse(xmlText, { ignoreAttributes: false });
+  const parser = new XMLParser({ ignoreAttributes: false });
+  const jsonData = parser.parse(xmlText);
 
+ 
+  
   const stops = jsonData.timetable?.s;
   if (!stops) return [];
 
   const stopsArray = Array.isArray(stops) ? stops : [stops];
+  const formatet_stops_Array = stopsArray.map((s: any) => {
+  console.log(s)
+  const path: string = s["dp"]["@_ppth"]||"error";
+  const stations = path.split("|");
+  const endStation = stations[stations.length - 1] || "";
+  console.log(endStation)
 
-  return stopsArray.map((s: any) => {
-    const path: string = s.dp?.ppth || "";
-    const stations = path.split("|");
-    const endStation = stations[stations.length - 1] || "";
-    const trainType = s.tl?.c || "S"; // Zugtyp aus tl.c (S, RE, IC, ICE)
-    return {
-      id: s.id,
-      destination: endStation,
-      departureTime: formatTime(s.dp?.pt || ""),
-      trainType,
-    };
-  });
+  const trainType = s.tl?.["@_c"] || "S"; // e.g. S, RE, IC, ICE
+  const departureTime = formatTime(s.dp?.["@_pt"] || "");
+
+  return {
+    id: s["@_id"],
+    destination: endStation,
+    departureTime,
+    trainType,
+  };
+});
+  console.log(formatet_stops_Array)
+  return formatet_stops_Array
 }
 
 export default function App() {
@@ -78,6 +72,7 @@ export default function App() {
         getDeparturesAtHour(currentHour),
         getDeparturesAtHour(nextHour),
       ]);
+      
 
       // sortiere nach Abfahrtszeit
       const allDepartures = [...current, ...next].sort(
