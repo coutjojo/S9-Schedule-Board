@@ -18,12 +18,17 @@ if not API_KEY or not CLIENT_KEY:
 
 app = FastAPI(title="Deutsche Bahn Timetable Changes API")
 
+
+origins = [
+    "http://localhost:5173",
+    "http://192.168.0.58:5173",
+    "http://192.168.0.58:3000",
+     "*"  # optional, allows all origins
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",  # Vite dev server
-        "https://your-frontend-domain.com",  # production
-    ],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

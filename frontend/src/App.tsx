@@ -24,7 +24,7 @@ export default function App() {
 
   const fetchDepartures = async () => {
     try {
-      const res = await fetch("/api/departures");
+      const res = await fetch("http://192.168.0.58:8000/api/departures");
       if (!res.ok) throw new Error("Failed to fetch");
       const json = await res.json();
       setData(json);
